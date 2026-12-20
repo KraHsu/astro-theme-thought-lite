@@ -1,3 +1,5 @@
+@import "katex/dist/katex.min.css" layer(base);
+
 @layer components {
 	.markdown {
 		line-height: var(--markdown-line-height);
@@ -386,21 +388,36 @@
 		}
 
 		/* KaTeX math */
-		.katex {
-			* {
-				font-family: "KaTeX_Main", var(--font-serif);
-			}
-		}
-
 		.katex-display {
 			margin: 0px;
 			text-align: inherit;
-			padding-bottom: 2px;
+			padding: 0.5em 0;
 			overflow-x: auto;
 			overflow-y: hidden;
 
 			> .katex {
 				text-align: inherit;
+			}
+		}
+
+		p,
+		h1,
+		h2,
+		h3,
+		h4,
+		h5,
+		h6,
+		td,
+		th {
+			.katex-display {
+				display: inline;
+				padding: 0;
+				overflow: visible;
+
+				> .katex,
+				> .katex > .katex-html {
+					display: inline;
+				}
 			}
 		}
 	}

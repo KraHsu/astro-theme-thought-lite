@@ -1,8 +1,8 @@
 ---
 import { getEntry, render } from "astro:content";
 import config, { monolocale } from "$config";
-import Time from "$lib/time";
 import Base from "$layouts/Base.astro";
+import remark from "$lib/remark/inline";
 import i18nit from "$i18n";
 
 export async function getStaticPaths() {
@@ -23,16 +23,25 @@ const chronicle = (await getEntry("information", `${localePrefix}chronicle`))?.d
 const { Content: Introduction } = introduction ? await render(introduction) : ({} as any);
 const { Content: Linkroll } = linkroll ? await render(linkroll) : ({} as any);
 
-const chronicles = Object.entries<string[]>(chronicle ?? {})
-	.map(([date, events]) => ({ date: new Date(date), events: events ?? [] }))
-	.sort((a, b) => b.date.getTime() - a.date.getTime());
+const chronicles = (
+	await Promise.all(
+		Object.entries<string[]>(chronicle ?? {}).map(async ([date, events]) => {
+			const time = new Date(date).getTime();
+			return {
+				date: Number.isNaN(time) ? date : new Date(time).toISOString().slice(0, 10).replace(/-/g, "/"),
+				time,
+				events: await Promise.all((events ?? []).map(async event => String(await remark.process(event))))
+			};
+		})
+	)
+).sort((a, b) => b.time - a.time);
 
 const author = {
 	name: "KraHsu",
 	title: "BIT Dr.",
 	gender: "Non-Binary",
 	photo: "/images/author.png",
-	photo_dark: "/images/author-d.png",
+	photoDark: "/images/author-d.png",
 	intro: "Stay hungry, stay foolish."
 };
 ---
@@ -40,32 +49,28 @@ const author = {
 <Base title={t("navigation.about")} {locale}>
 	<main class="flex flex-col sm:flex-row justify-between gap-8">
 		<article class="flex flex-col">
-			{
-				introduction && (
-					<div class="mb-6">
-						<h2 class="mb-4">{t("about.introduction")}</h2>
-						<div class="markdown">
-							<Introduction />
-						</div>
+			{introduction && (
+				<div class="mb-6">
+					<h2 class="mb-4">{t("about.introduction")}</h2>
+					<div class="markdown">
+						<Introduction />
 					</div>
-				)
-			}
-			{
-				linkroll && (
-					<div>
-						<h2 class="mb-4">{t("about.linkroll")}</h2>
-						<div class="markdown">
-							<Linkroll {locale} />
-						</div>
+				</div>
+			)}
+			{linkroll && (
+				<div>
+					<h2 class="mb-4">{t("about.linkroll")}</h2>
+					<div class="markdown">
+						<Linkroll {locale} />
 					</div>
-				)
-			}
+				</div>
+			)}
 		</article>
 		<aside class="flex flex-col justify-between basis-60 shrink-0">
 			<section class="author-card" aria-labelledby="author-name">
 				<figure class="author-card__figure">
-					<img src={author.photo} alt={`${author.name} portrait`} width="400" height="400" loading="lazy" decoding="async" class="author-card__img author-card__img--light" />
-					<img src={author.photo_dark} alt={`${author.name} portrait`} width="400" height="400" loading="lazy" decoding="async" class="author-card__img author-card__img--dark" />
+					<img src={author.photo} alt={`${author.name} portrait`} width="400" height="400" loading="lazy" decoding="async" class="author-card__img author-card__img--light">
+					<img src={author.photoDark} alt={`${author.name} portrait`} width="400" height="400" loading="lazy" decoding="async" class="author-card__img author-card__img--dark">
 					<figcaption class="sr-only">{author.name}</figcaption>
 				</figure>
 
@@ -81,137 +86,136 @@ const author = {
 				<p class="author-card__intro">{author.intro}</p>
 			</section>
 
-			{
-				chronicles.length > 0 && (
-					<ul class="list-none relative before:absolute before:content-[''] before:h-full before:top-2 before:border-s-2 before:border-primary after:absolute after:content-[''] after:w-3 after:h-3 after:-bottom-2 after:-start-[0.325rem] after:border-2 after:border-primary after:rounded-full after:bg-primary">
-						{chronicles.map(chronicle => (
-							<li class="relative mb-2 pb-2 ps-3 before:absolute before:content-[''] before:w-3 before:h-3 before:top-2 before:-inset-s-[0.325rem] before:border-2 before:border-primary before:rounded-full before:bg-background">
-								<span class="relative font-mono">{Time.toDateString(chronicle.date)}</span>
-								<ul class="my-2 ps-3.5 list-none">
-									{chronicle.events.map(event => {
-										const remove = event?.match(/^~(?!~)(.*)$/);
-										return <li class="relative before:absolute before:content-[''] before:top-2.5 before:-inset-s-3 before:w-1.75 before:h-1.75 before:border before:border-primary before:rounded-full">{remove ? <del>{remove[1]}</del> : event}</li>;
-									})}
-								</ul>
-							</li>
-						))}
-					</ul>
-				)
-			}
+			{chronicles.length > 0 && (
+				<ul class="list-none relative before:absolute before:content-[''] before:h-full before:top-2 before:border-s-2 before:border-primary after:absolute after:content-[''] after:w-3 after:h-3 after:-bottom-2 after:-inset-s-[0.325rem] after:border-2 after:border-primary after:rounded-full after:bg-primary">
+					{chronicles.map(chronicle => (
+						<li class="relative mb-2 pb-2 ps-3 before:absolute before:content-[''] before:w-3 before:h-3 before:top-2 before:-inset-s-[0.325rem] before:border-2 before:border-primary before:rounded-full before:bg-background">
+							<span class="relative font-mono">{chronicle.date}</span>
+							<ul class="my-2 ps-3.5 list-none">
+								{chronicle.events.map(event => (
+									<li class="relative before:absolute before:content-[''] before:top-2.5 before:-inset-s-3 before:w-1.75 before:h-1.75 before:border before:border-primary before:rounded-full">
+										<span class="markdown inline leading-normal" set:html={event} />
+									</li>
+								))}
+							</ul>
+						</li>
+					))}
+				</ul>
+			)}
 		</aside>
 	</main>
 </Base>
 
 <style>
-	/* 基础样式：所有主题共用 */
-	.author-card {
-		position: relative;
-		display: grid;
-		gap: 1.25rem;
-		margin-bottom: 1rem;
-		padding: 1.75rem 1.25rem 1.5rem;
-		border-radius: 1rem;
-		box-shadow:
-			0 1px 2px rgba(0, 0, 0, 0.06),
-			0 10px 30px rgba(0, 0, 0, 0.06);
-		backdrop-filter: blur(12px);
-		border: 1px solid rgba(125, 125, 125, 0.12);
-	}
+/* 基础样式：所有主题共用 */
+.author-card {
+	position: relative;
+	display: grid;
+	gap: 1.25rem;
+	margin-bottom: 1rem;
+	padding: 1.75rem 1.25rem 1.5rem;
+	border-radius: 1rem;
+	box-shadow:
+		0 1px 2px rgba(0, 0, 0, 0.06),
+		0 10px 30px rgba(0, 0, 0, 0.06);
+	backdrop-filter: blur(12px);
+	border: 1px solid rgba(125, 125, 125, 0.12);
+}
 
-	.author-card__figure {
-		margin: 0;
-	}
+.author-card__figure {
+	margin: 0;
+}
 
-	.author-card__img {
-		display: block;
-		margin: 0 auto;
-		width: 9rem;
-		height: 9rem;
-		border-radius: 999px;
-		object-fit: cover;
-		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-		border: 3px solid rgba(255, 255, 255, 0.85);
-	}
+.author-card__img {
+	display: block;
+	margin: 0 auto;
+	width: 9rem;
+	height: 9rem;
+	border-radius: 999px;
+	object-fit: cover;
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+	border: 3px solid rgba(255, 255, 255, 0.85);
+}
 
-	.author-card__identity {
-		display: grid;
-		gap: 0.375rem;
-		text-align: center;
-	}
+.author-card__identity {
+	display: grid;
+	gap: 0.375rem;
+	text-align: center;
+}
 
-	.author-card__name {
-		margin: 0;
-		font-weight: 700;
-		font-size: 1.375rem;
-		line-height: 1.4;
-		letter-spacing: 0.04em;
-	}
+.author-card__name {
+	margin: 0;
+	font-weight: 700;
+	font-size: 1.375rem;
+	line-height: 1.4;
+	letter-spacing: 0.04em;
+}
 
-	.author-card__meta {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.5rem;
-		margin: 0;
-		font-size: 0.8rem;
-		line-height: 1.6;
-		color: var(--secondary-color);
-	}
+.author-card__meta {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	margin: 0;
+	font-size: 0.8rem;
+	line-height: 1.6;
+	color: var(--secondary-color);
+}
 
-	.author-card__intro {
-		margin: 0;
-		padding-top: 1rem;
-		border-top: 1px solid var(--author-card-divider-color);
-		text-align: center;
-		text-wrap: balance;
-		font-size: 0.875rem;
-		font-style: italic;
-		line-height: 1.7;
-	}
+.author-card__intro {
+	margin: 0;
+	padding-top: 1rem;
+	border-top: 1px solid var(--author-card-divider-color);
+	text-align: center;
+	text-wrap: balance;
+	font-size: 0.875rem;
+	font-style: italic;
+	line-height: 1.7;
+}
 
-	/* 默认：浅色主题 */
-	:root,
-	:root[data-theme="light"] {
-		--author-card-bg-from: rgba(255, 255, 255, 0.66);
-		--author-card-bg-to: rgba(255, 255, 255, 0.4);
-		--author-card-title-color: #6b7280; /* gray-500 */
-		--author-card-intro-color: #374151; /* gray-700 */
-		--author-card-divider-color: rgba(0, 0, 0, 0.12);
-	}
+/* 默认：浅色主题 */
+:root,
+:root[data-theme="light"] {
+	--author-card-bg-from: rgba(255, 255, 255, 0.66);
+	--author-card-bg-to: rgba(255, 255, 255, 0.4);
+	--author-card-title-color: #6b7280; /* gray-500 */
+	--author-card-intro-color: #374151; /* gray-700 */
+	--author-card-divider-color: rgba(0, 0, 0, 0.12);
+}
 
-	.author-card {
-		background-image: linear-gradient(to bottom, var(--author-card-bg-from), var(--author-card-bg-to));
-	}
+.author-card {
+	background-image: linear-gradient(to bottom, var(--author-card-bg-from), var(--author-card-bg-to));
+}
 
-	.author-card__intro {
-		color: var(--author-card-intro-color);
-	}
+.author-card__intro {
+	color: var(--author-card-intro-color);
+}
 
-	/* 图片显示：浅色主题下只显示 light 版 */
-	.author-card__img--dark {
-		display: none;
-	}
+/* 图片显示：浅色主题下只显示 light 版 */
+.author-card__img--dark {
+	display: none;
+}
 
-	/* 深色主题：data-theme="dark" 时覆盖变量 + 样式 */
-	:root[data-theme="dark"] {
-		--author-card-bg-from: rgba(17, 17, 27, 0.6); /* zinc-900/66 */
-		--author-card-bg-to: rgba(30, 30, 42, 0.4); /* zinc-900/40 */
-		--author-card-title-color: #9ca3af; /* gray-400 */
-		--author-card-intro-color: #e5e7eb; /* gray-200 */
-		--author-card-divider-color: rgba(255, 255, 255, 0.14);
-		--author-card-border-color: rgba(255, 255, 255, 0.06);
-	}
+/* 深色主题：data-theme="dark" 时覆盖变量 + 样式 */
+:root[data-theme="dark"] {
+	--author-card-bg-from: rgba(17, 17, 27, 0.6); /* zinc-900/66 */
+	--author-card-bg-to: rgba(30, 30, 42, 0.4); /* zinc-900/40 */
+	--author-card-title-color: #9ca3af; /* gray-400 */
+	--author-card-intro-color: #e5e7eb; /* gray-200 */
+	--author-card-divider-color: rgba(255, 255, 255, 0.14);
+	--author-card-border-color: rgba(255, 255, 255, 0.06);
+}
 
-	:root[data-theme="dark"] .author-card {
-		border-color: var(--author-card-border-color);
-	}
+:root[data-theme="dark"] .author-card {
+	border-color: var(--author-card-border-color);
+}
 
-	/* 深色主题下切换不同图像 */
-	:root[data-theme="dark"] .author-card__img--light {
-		display: none;
-	}
+/* 深色主题下切换不同图像 */
+:root[data-theme="dark"] .author-card__img--light {
+	display: none;
+}
 
-	:root[data-theme="dark"] .author-card__img--dark {
-		display: block;
-	}
+:root[data-theme="dark"] .author-card__img--dark {
+	display: block;
+}
 </style>

@@ -1,5 +1,6 @@
 // @ts-check
 import { defineConfig, fontProviders } from "astro/config";
+import cloudflare from "@astrojs/cloudflare";
 import yaml from "@rollup/plugin-yaml";
 import mdx from "@astrojs/mdx";
 import sitemap from "@astrojs/sitemap";
@@ -16,12 +17,13 @@ import CJKStrikethrough from "remark-cjk-friendly-gfm-strikethrough";
 import ruby from "@tuyuritio/remark-ruby";
 import attr from "@tuyuritio/remark-attribute";
 import math from "remark-math";
+import mathDisplay from "@tuyuritio/remark-math-display";
 import gemoji from "remark-gemoji";
 import footnote from "remark-footnotes-extra";
 import abbr from "@tuyuritio/remark-abbreviation";
 import { remarkExtendedTable as table, extendedTableHandlers as tableHandler } from "remark-extended-table";
 import alerts from "@tuyuritio/remark-github-alert";
-import { rehypeHeadingIds as ids } from "@astrojs/markdown-remark";
+import { rehypeHeadingIds as ids, unified, type RehypePlugin } from "@astrojs/markdown-remark";
 import anchor from "rehype-autolink-headings";
 import links from "rehype-external-links";
 import katex from "rehype-katex";
@@ -31,16 +33,23 @@ import sectionize from "@hbsnow/rehype-sectionize";
 import copy from "@tuyuritio/shiki-code-copy";
 
 import reading from "./src/lib/reading";
-import inlineDisplayMath from "./src/lib/inline-display-math";
 import { resolveTheme } from "./src/lib/theme";
 import { ignoreCrossLocaleVisit } from "./src/lib/locale-navigation";
+import commentIntegration from "./src/integrations/comment";
+import searchIntegration from "./src/integrations/search";
 
-import siteConfig from "./site.config";
+import siteConfig, { comment } from "./site.config";
 import ZeoSevenFonts from "./src/fonts/zeo-seven-fonts";
 
 // https://astro.build/config
 export default defineConfig({
-	site: "https://blog.krahsu.top",
+	adapter: comment
+		? cloudflare({
+				prerenderEnvironment: "node",
+				imageService: "compile"
+			})
+		: undefined,
+	site: siteConfig.site,
 	trailingSlash: "never",
 	i18n: {
 		...siteConfig.i18n,
@@ -50,57 +59,58 @@ export default defineConfig({
 		}
 	},
 	markdown: {
-		remarkPlugins: [
-			[GFM, { singleTilde: false }],
-			ins,
-			mark,
-			spoiler,
-			CJK,
-			[CJKStrikethrough, { singleTilde: false }],
-			ruby,
-			attr,
-			math,
-			[inlineDisplayMath, { layout: "block" }],
-			// [inlineDisplayMath, {layout: "display"}],
-			// [inlineDisplayMath, {layout: "displaystyle"}],
-			// [inlineDisplayMath, {layout: "inline"}],
-			gemoji,
-			footnote,
-			abbr,
-			[table, { colspanWithEmpty: true }],
-			[alerts, { typeFormat: "capitalize" }],
-			reading
-		],
-		remarkRehype: {
-			footnoteLabel: null,
-			footnoteLabelTagName: "p",
-			footnoteLabelProperties: {
-				className: ["hidden"]
+		processor: unified({
+			remarkPlugins: [
+				[GFM, { singleTilde: false }],
+				ins,
+				mark,
+				spoiler,
+				CJK,
+				[CJKStrikethrough, { singleTilde: false }],
+				ruby,
+				attr,
+				math,
+				mathDisplay,
+				gemoji,
+				footnote,
+				abbr,
+				[table, { colspanWithEmpty: true }],
+				[alerts, { typeFormat: "capitalize" }],
+				reading
+			],
+			remarkRehype: {
+				footnoteLabel: null,
+				footnoteLabelTagName: "p",
+				footnoteLabelProperties: {
+					className: ["hidden"]
+				},
+				handlers: {
+					...tableHandler
+				}
 			},
-			handlers: {
-				...tableHandler
-			}
-		},
-		rehypePlugins: [
-			ids,
-			[anchor, { behavior: "wrap" }],
-			[links, { target: "_blank", rel: ["nofollow", "noopener", "noreferrer"] }],
-			katex,
-			figure,
-			wrapper,
-			sectionize
-		],
-		smartypants: false,
+			rehypePlugins: [
+				ids,
+				[anchor, { behavior: "wrap" }],
+				[links, { target: "_blank", rel: ["nofollow", "noopener", "noreferrer"] }],
+				katex,
+				figure,
+				wrapper,
+				sectionize as RehypePlugin
+			],
+			smartypants: false
+		}),
 		shikiConfig: {
 			themes: resolveTheme(siteConfig.theme).code,
 			transformers: [copy({ duration: 1500 })]
 		}
 	},
+	session: false,
 	vite: {
-		// @ts-expect-error
 		plugins: [yaml(), tailwindcss()]
 	},
 	integrations: [
+		commentIntegration(),
+		searchIntegration(),
 		svelte(),
 		mdx(),
 		sitemap(),
@@ -143,10 +153,9 @@ export default defineConfig({
 		},
 		{
 			name: "Playwrite MX",
-			provider: fontProviders.google(),
+			provider: fontProviders.fontsource(),
 			weights: [100],
 			display: "block",
-			subsets: ["fallback"],
 			fallbacks: ["Apple Chancery", "Segoe Script", "cursive"],
 			cssVariable: "--font-playwrite-mx"
 		},

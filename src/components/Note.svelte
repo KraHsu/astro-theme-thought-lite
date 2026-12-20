@@ -3,11 +3,16 @@ import { untrack } from "svelte";
 import { flip } from "svelte/animate";
 import config from "$config";
 import Time from "$lib/time";
+import { buildPattern, excerpt, highlight, tokenize } from "$lib/search";
 import Icon from "$components/Icon.svelte";
 import Pagination from "$components/Pagination.svelte";
+import Search from "$components/Search.svelte";
 import i18nit from "$i18n";
+import loaders from "virtual:search/note";
 
 let { locale, notes, series: seriesList, tags: tagList }: { locale: string; notes: any[]; series: string[]; tags: string[] } = $props();
+
+let corpus = $state.raw<Record<string, string>>();
 
 // svelte-ignore state_referenced_locally
 const t = i18nit(locale);
@@ -18,11 +23,15 @@ let initial = $state(true);
 /** Pagination size */
 const size: number = config.pagination?.note || 15;
 
+let query: string = $state("");
 let pages: number = $state(1);
 let page: number = $state(1);
 let pageParam: boolean = $state(false);
 let series: string | null = $state(null);
 let tags: string[] = $state([]);
+
+let terms: string[] = $derived(tokenize(query));
+let pattern: RegExp | null = $derived(buildPattern(terms));
 
 /**
  * Toggle tag inclusion/exclusion in the filter list
@@ -71,6 +80,13 @@ let list: any[] = $derived.by(() => {
 		// Sort by timestamp (newest first)
 		.sort((a, b) => b.data.top - a.data.top || b.data.timestamp.getTime() - a.data.timestamp.getTime());
 
+	if (terms.length > 0) {
+		filtered = filtered.filter(note => {
+			const text = [note.data.title, corpus?.[note.id]].filter(Boolean).join(" ").toLowerCase();
+			return terms.every(term => text.includes(term));
+		});
+	}
+
 	untrack(() => {
 		// Ensure page is within valid range
 		pages = Math.ceil(filtered.length / size);
@@ -96,45 +112,61 @@ $effect(() => {
 
 		series = params.get("series");
 		tags = params.getAll("tag");
+		query = params.get("query") || "";
 
 		initial = false;
 	} else {
-		// Build URL with current page, series, and tag filters using URLSearchParams
+		// Load corpus if not already loaded and query is present
+		if (!corpus && query.trim()) loaders[locale]?.().then(({ default: data }) => (corpus = data));
+
+		// Build URL with current page, series, tag, and query filters using URLSearchParams
 		const url = new URL(window.location.href);
 		url.searchParams.delete("series");
 		url.searchParams.delete("tag");
 		url.searchParams.delete("page");
+		url.searchParams.delete("query");
 
 		if (series) url.searchParams.set("series", series);
 		for (const tag of tags) url.searchParams.append("tag", tag);
+		if (query.trim()) url.searchParams.set("query", query);
 
 		if (page > 1) pageParam = true;
 		if (pageParam) url.searchParams.set("page", String(page));
 
 		// Match https://github.com/swup/swup/blob/main/src/helpers/history.ts#L22
-		window.history.replaceState({ url: url.toString(), random: Math.random(), source: "swup" }, "", url);
+		if (url.toString() !== window.location.href) {
+			window.history.replaceState({ url: url.toString(), random: Math.random(), source: "swup" }, "", url);
+		}
 	}
 });
 </script>
 
-<main class="flex flex-col-reverse sm:flex-row gap-10 grow">
-	<article class="flex flex-col gap-5 grow">
+<div class="flex flex-col-reverse sm:flex-row gap-10 grow">
+	<article {@attach highlight(pattern, list, corpus)} class="flex flex-col gap-5 grow">
 		{#each list as note (note.id)}
+			{@const snippet = excerpt(corpus?.[note.id], pattern)}
 			<section animate:flip={{ duration: 150 }} class="flex flex-col">
 				<div class="*:inline *:align-middle font-bold">
-					{#if note.data.top > 0}<Icon name="lucide--flag-triangle-right" class="rtl:-scale-x-100" />{/if}
-					{#if note.data.sensitive}<Icon name="lucide--siren" title={t("sensitive.icon")} />{/if}
+					{#if note.data.top > 0}
+						<Icon name="lucide--flag-triangle-right" class="rtl:-scale-x-100" />
+					{/if}
+					{#if note.data.sensitive}
+						<Icon name="lucide--siren" title={t("sensitive.icon")} />
+					{/if}
 					{#if note.data.series}
-						<button onclick={() => chooseSeries(note.data.series, true)}>{note.data.series}</button>
+						<button type="button" onclick={() => chooseSeries(note.data.series, true)}>{note.data.series}</button>
 						<span aria-hidden="true">|</span>
 					{/if}
 					<a href={note.url} class="link">{note.data.title}</a>
 				</div>
 				<span class="inline-flex gap-1 flex-wrap">
 					{#each note.data.tags as tag}
-						<button onclick={() => switchTag(tag, true)} class="text-secondary text-sm">#{tag}</button>
+						<button type="button" onclick={() => switchTag(tag, true)} class="text-secondary text-sm">#{tag}</button>
 					{/each}
 				</span>
+				{#if snippet}
+					<p class="mt-1 text-xs leading-relaxed text-secondary line-clamp-2">{snippet}</p>
+				{/if}
 				<time datetime={note.data.timestamp.toISOString()} class="mt-1 font-mono text-[0.65rem] text-secondary">{Time.toString(note.data.timestamp)}</time>
 			</section>
 		{:else}
@@ -145,11 +177,19 @@ $effect(() => {
 	</article>
 
 	<aside class="sm:basis-50 shrink-0 flex flex-col gap-5">
+		<Search
+			bind:query
+			onchange={() => {
+				pageParam = false;
+				page = 1;
+			}}
+		/>
+
 		<section>
 			<h4>{t("note.series")}</h4>
 			<p>
 				{#each seriesList as seriesItem (seriesItem)}
-					<button class:selected={seriesItem == series} onclick={() => chooseSeries(seriesItem)}>{seriesItem}</button>
+					<button type="button" class:selected={seriesItem === series} onclick={() => chooseSeries(seriesItem)}>{seriesItem}</button>
 				{/each}
 			</p>
 		</section>
@@ -158,12 +198,12 @@ $effect(() => {
 			<h4>{t("note.tag")}</h4>
 			<p>
 				{#each tagList as tag (tag)}
-					<button class:selected={tags.includes(tag)} onclick={() => switchTag(tag)}>{tag}</button>
+					<button type="button" class:selected={tags.includes(tag)} onclick={() => switchTag(tag)}>{tag}</button>
 				{/each}
 			</p>
 		</section>
 	</aside>
-</main>
+</div>
 
 <style>
 aside {
