@@ -1,4 +1,7 @@
 // Import translation files for different locales
+import config from "$config";
+import { type LocalizedText, resolveLocalized } from "$lib/config";
+import taxonomy from "./taxonomy.yaml";
 import en from "./en/index.yaml";
 import enScript from "./en/script.yaml";
 import enLinkroll from "./en/linkroll.yaml";
@@ -105,4 +108,98 @@ export default function i18nit(
 	}
 
 	return t;
+}
+
+export type TaxonomyType = "series" | "tags";
+type TaxonomyEntry = string | Record<string, string | undefined>;
+type TaxonomyDictionary = Partial<Record<TaxonomyType, Record<string, TaxonomyEntry> | null>>;
+
+/**
+ * Translate a taxonomy key (`series` or `tags`) into the target locale.
+ * Uses direct property lookup (safe for keys containing dots such as `Node.js`)
+ * and falls back to the default locale or the original key when no entry is defined.
+ * @param type - Taxonomy category (`"series"` or `"tags"`)
+ * @param key - Canonical key from frontmatter / URL query parameters
+ * @param locale - Target locale code
+ * @returns Localized display label
+ */
+export function localizeTaxonomy(type: TaxonomyType, key: string, locale: string): string {
+	const group = (taxonomy as TaxonomyDictionary | null | undefined)?.[type];
+	if (!group || !Object.hasOwn(group, key)) return key;
+
+	const entry = group[key];
+	if (!entry) return key;
+	if (typeof entry === "string") return entry;
+
+	return entry[locale] || entry[config.i18n.defaultLocale] || key;
+}
+
+/**
+ * Translate a series key into the target locale, falling back to the original key.
+ */
+export function localizeSeries(series: string, locale: string): string {
+	return localizeTaxonomy("series", series, locale);
+}
+
+/**
+ * Translate a tag key into the target locale, falling back to the original key.
+ */
+export function localizeTag(tag: string, locale: string): string {
+	return localizeTaxonomy("tags", tag, locale);
+}
+
+/**
+ * Resolve a localized site config value (`title`, `prologue`, `description`, etc.) for the target locale.
+ * Falls back to `config.i18n.defaultLocale`, then the first non-empty translation, or an empty string.
+ */
+export function localize(value: LocalizedText<typeof config.i18n.locales> | undefined, locale: string = config.i18n.defaultLocale): string {
+	return resolveLocalized(value, locale, config.i18n.defaultLocale);
+}
+
+/**
+ * Return all canonical keys configured in `taxonomy.yaml` for the given taxonomy type.
+ */
+export function getTaxonomyKeys(type: TaxonomyType): string[] {
+	const group = (taxonomy as TaxonomyDictionary | null | undefined)?.[type];
+	return group ? Object.keys(group) : [];
+}
+
+/**
+ * Resolve user-entered taxonomy input (canonical key, case variant, or localized label in any locale)
+ * back to its canonical key.
+ * Checks canonical keys and localized labels in `taxonomy.yaml` first, then falls back to
+ * case-insensitive matching against `existingKeys` (e.g. scanned from content frontmatter).
+ * Returns the trimmed input unchanged if no match is found.
+ */
+export function resolveTaxonomyKey(type: TaxonomyType, input: string, existingKeys: Iterable<string> = []): string {
+	const trimmed = input.trim();
+	if (!trimmed) return "";
+
+	const lower = trimmed.toLowerCase();
+	const group = (taxonomy as TaxonomyDictionary | null | undefined)?.[type];
+
+	if (group) {
+		if (Object.hasOwn(group, trimmed)) return trimmed;
+
+		for (const key of Object.keys(group)) {
+			if (key.toLowerCase() === lower) return key;
+		}
+
+		for (const [key, entry] of Object.entries(group)) {
+			if (!entry) continue;
+			if (typeof entry === "string") {
+				if (entry.trim().toLowerCase() === lower) return key;
+			} else {
+				for (const label of Object.values(entry)) {
+					if (typeof label === "string" && label.trim().toLowerCase() === lower) return key;
+				}
+			}
+		}
+	}
+
+	for (const key of existingKeys) {
+		if (key.toLowerCase() === lower) return key;
+	}
+
+	return trimmed;
 }

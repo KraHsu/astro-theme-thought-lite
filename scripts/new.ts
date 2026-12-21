@@ -1,13 +1,68 @@
 #!/usr/bin/env tsx
 
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { cancel, confirm, intro, isCancel, log, multiselect, note, outro, select, spinner, text } from "@clack/prompts";
 import { Temporal } from "temporal-polyfill";
-import { stringify } from "yaml";
-import i18nit from "$i18n";
+import { parse, stringify } from "yaml";
+import i18nit, { getTaxonomyKeys, localizeSeries, localizeTag, resolveTaxonomyKey } from "$i18n";
 import config, { monolocale } from "../site.config";
+
+const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
+const CUSTOM_SERIES = "__custom__";
+
+/**
+ * Deduplicate strings case-insensitively while preserving the first occurrence's casing and order.
+ */
+function dedupeCaseInsensitive(values: Iterable<string>): string[] {
+	const seen = new Set<string>();
+	const result: string[] = [];
+	for (const value of values) {
+		const key = value.toLowerCase();
+		if (seen.has(key)) continue;
+		seen.add(key);
+		result.push(value);
+	}
+	return result;
+}
+
+/**
+ * Collect canonical series and tag keys from both `src/i18n/taxonomy.yaml` and existing content frontmatter.
+ */
+function collectExistingTaxonomy(contentRoot: string): { series: string[]; tags: string[] } {
+	const series = new Set<string>(getTaxonomyKeys("series"));
+	const tags = new Set<string>(getTaxonomyKeys("tags"));
+
+	for (const section of ["note", "jotting"] as const) {
+		const dir = join(contentRoot, section);
+		if (!existsSync(dir)) continue;
+
+		for (const file of globSync("**/*.md", { cwd: dir, exclude: ["**/_*", "**/_*/**"] })) {
+			const raw = readFileSync(join(dir, file), "utf-8");
+			const match = raw.match(FRONTMATTER);
+			if (!match) continue;
+
+			try {
+				const data = parse(match[1]) as { series?: unknown; tags?: unknown } | null;
+				if (typeof data?.series === "string" && data.series.trim()) {
+					series.add(resolveTaxonomyKey("series", data.series, series));
+				}
+				if (Array.isArray(data?.tags)) {
+					for (const tag of data.tags) {
+						if (typeof tag === "string" && tag.trim()) {
+							tags.add(resolveTaxonomyKey("tags", tag, tags));
+						}
+					}
+				}
+			} catch {
+				// Ignore malformed frontmatter while scanning suggestions
+			}
+		}
+	}
+
+	return { series: dedupeCaseInsensitive(series), tags: dedupeCaseInsensitive(tags) };
+}
 
 const t = i18nit(config.i18n.defaultLocale, "script");
 
@@ -19,7 +74,8 @@ const CANCEL_MESSAGE = t("new.cancel");
 	intro(`📝 ${t("new.welcome")}`);
 
 	// Determine the base content directory path
-	let path = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "content");
+	const contentRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "content");
+	let path = contentRoot;
 
 	// Select content type: Note, Jotting, or Preface
 	const contentType = await select({
@@ -117,35 +173,96 @@ const CANCEL_MESSAGE = t("new.cancel");
 		// Exit if user cancels the input
 		isCancel(id) && (cancel(CANCEL_MESSAGE), process.exit(0));
 
+		const existingTaxonomy = collectExistingTaxonomy(contentRoot);
+
 		// If content type is Note, allow user to specify a series
 		if (contentType === "note") {
-			// Prompt user to input series name (optional)
-			const series = await text({
-				message: t("new.step.series.name"),
-				placeholder: t("new.step.series.placeholder")
-			});
+			let seriesValue: string | undefined;
 
-			// Exit if user cancels the input
-			isCancel(series) && (cancel(CANCEL_MESSAGE), process.exit(0));
+			if (existingTaxonomy.series.length > 0) {
+				const seriesOptions = existingTaxonomy.series
+					.sort((a, b) => localizeSeries(a, locale).localeCompare(localizeSeries(b, locale), locale))
+					.map(key => {
+						const label = localizeSeries(key, locale);
+						return { label, value: key, hint: label !== key ? key : undefined };
+					});
+
+				const selectedSeries = await select({
+					message: t("new.step.series.name"),
+					options: [
+						{ label: t("new.step.series.none"), value: "" },
+						...seriesOptions,
+						{ label: t("new.step.series.custom"), value: CUSTOM_SERIES }
+					],
+					maxItems: 10
+				});
+
+				// Exit if user cancels the selection
+				isCancel(selectedSeries) && (cancel(CANCEL_MESSAGE), process.exit(0));
+
+				if (selectedSeries === CUSTOM_SERIES) {
+					const customSeries = await text({
+						message: t("new.step.series.customPrompt"),
+						placeholder: t("new.step.series.placeholder")
+					});
+
+					isCancel(customSeries) && (cancel(CANCEL_MESSAGE), process.exit(0));
+					seriesValue = resolveTaxonomyKey("series", customSeries, existingTaxonomy.series) || undefined;
+				} else if (selectedSeries) {
+					seriesValue = selectedSeries;
+				}
+			} else {
+				// Prompt user to input series name (optional)
+				const series = await text({
+					message: t("new.step.series.name"),
+					placeholder: t("new.step.series.placeholder")
+				});
+
+				// Exit if user cancels the input
+				isCancel(series) && (cancel(CANCEL_MESSAGE), process.exit(0));
+				seriesValue = resolveTaxonomyKey("series", series, existingTaxonomy.series) || undefined;
+			}
 
 			// Add series to frontmatter if provided
-			if (series) information.series = series;
+			if (seriesValue) information.series = seriesValue;
 		}
 
-		// Prompt user to input tags (comma-separated)
+		// Collect tags from existing suggestions and/or free-text input
+		const selectedTags: string[] = [];
+		if (existingTaxonomy.tags.length > 0) {
+			const tagOptions = existingTaxonomy.tags
+				.sort((a, b) => localizeTag(a, locale).localeCompare(localizeTag(b, locale), locale))
+				.map(key => {
+					const label = localizeTag(key, locale);
+					return { label, value: key, hint: label !== key ? key : undefined };
+				});
+
+			const pickedTags = await multiselect({
+				message: t("new.step.tags.select"),
+				options: tagOptions,
+				maxItems: 10,
+				required: false
+			});
+
+			isCancel(pickedTags) && (cancel(CANCEL_MESSAGE), process.exit(0));
+			selectedTags.push(...pickedTags);
+		}
+
+		// Prompt user to input additional tags (comma-separated)
 		const tags = await text({
-			message: t("new.step.tags.name"),
+			message: existingTaxonomy.tags.length > 0 ? t("new.step.tags.extra") : t("new.step.tags.name"),
 			placeholder: t("new.step.tags.placeholder")
 		});
 
 		// Exit if user cancels the input
 		isCancel(tags) && (cancel(CANCEL_MESSAGE), process.exit(0));
 
-		// Add tags to frontmatter if provided
-		const tagList = tags
+		// Merge selected and custom tags, resolving canonical keys and deduplicating case-insensitively
+		const resolvedExtra = tags
 			.split(",")
-			.map(tag => tag.trim())
+			.map(tag => resolveTaxonomyKey("tags", tag, existingTaxonomy.tags))
 			.filter(Boolean);
+		const tagList = dedupeCaseInsensitive([...selectedTags, ...resolvedExtra]);
 		if (tagList.length > 0) information.tags = tagList;
 
 		// Prompt user to input description (optional)

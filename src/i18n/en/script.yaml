@@ -43,15 +43,20 @@ new:
       top: Pin this content
     overwrite: File {path} already exists. Overwrite?
     series:
+      custom: + Enter a new series...
+      customPrompt: New series key
       name: Series name (optional)
+      none: None
       placeholder: Leave empty if not part of a series
     structure:
       flat: Single markdown file
       folder: Folder with index file (to include images)
       name: Which file structure would you like to use?
     tags:
+      extra: Additional tags (comma-separated, optional)
       name: Tags (comma-separated, optional)
       placeholder: 'e.g.: Guide, Astro, Tutorial'
+      select: Select existing tags (optional)
     title:
       name: Article title
       placeholder: Enter title…

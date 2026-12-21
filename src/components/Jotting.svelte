@@ -6,7 +6,7 @@ import { buildPattern, excerpt, highlight, tokenize } from "$lib/search";
 import Icon from "$components/Icon.svelte";
 import Pagination from "$components/Pagination.svelte";
 import Search from "$components/Search.svelte";
-import i18nit from "$i18n";
+import i18nit, { localizeTag } from "$i18n";
 import loaders from "virtual:search/jotting";
 
 let { locale, jottings, tags: tagList }: { locale: string; jottings: any[]; tags: string[] } = $props();
@@ -57,7 +57,8 @@ let list: any[] = $derived.by(() => {
 
 	if (terms.length > 0) {
 		filtered = filtered.filter(jotting => {
-			const text = [jotting.data.title, corpus?.[jotting.id]].filter(Boolean).join(" ").toLowerCase();
+			const taxonomy = [...(jotting.data.tags ?? []), ...(jotting.data.tags?.map((tag: string) => localizeTag(tag, locale)) ?? [])];
+			const text = [jotting.data.title, ...taxonomy, corpus?.[jotting.id]].filter(Boolean).join(" ").toLowerCase();
 			return terms.every(term => text.includes(term));
 		});
 	}
@@ -85,7 +86,7 @@ $effect(() => {
 			page = Number.isNaN(value) ? 1 : value;
 		}
 
-		tags = params.getAll("tag");
+		tags = Array.from(new Set(params.getAll("tag").filter(tag => tagList.includes(tag))));
 		query = params.get("query") || "";
 
 		initial = false;
@@ -108,6 +109,7 @@ $effect(() => {
 		// Match https://github.com/swup/swup/blob/main/src/helpers/history.ts#L22
 		if (url.toString() !== window.location.href) {
 			window.history.replaceState({ url: url.toString(), random: Math.random(), source: "swup" }, "", url);
+			window.dispatchEvent(new Event("url:search"));
 		}
 	}
 });
@@ -130,7 +132,7 @@ $effect(() => {
 					</span>
 					<span class="flex flex-wrap gap-1">
 						{#each jotting.data.tags as tag}
-							<button type="button" onclick={() => switchTag(tag, true)} class="text-[0.825rem] text-secondary">#{tag}</button>
+							<button type="button" onclick={() => switchTag(tag, true)} class="text-[0.825rem] text-secondary">#{localizeTag(tag, locale)}</button>
 						{/each}
 					</span>
 					{#if snippet}
@@ -158,7 +160,7 @@ $effect(() => {
 			<h4>{t("jotting.tag")}</h4>
 			<p>
 				{#each tagList as tag (tag)}
-					<button type="button" class:selected={tags.includes(tag)} onclick={() => switchTag(tag)}>{tag}</button>
+					<button type="button" class:selected={tags.includes(tag)} onclick={() => switchTag(tag)}>{localizeTag(tag, locale)}</button>
 				{/each}
 			</p>
 		</section>

@@ -4,7 +4,7 @@ import { type CollectionEntry, getCollection, render } from "astro:content";
 import { getRelativeLocaleUrl } from "astro:i18n";
 import { Feed } from "feed";
 import config, { monolocale } from "$config";
-import i18nit from "$i18n";
+import i18nit, { localize, localizeSeries, localizeTag } from "$i18n";
 
 export async function getStaticPaths() {
 	// Create path for each locale, omitting default locale from URL
@@ -22,8 +22,8 @@ export const GET: APIRoute = async ({ params }) => {
 
 	// Initialize feed with site metadata and configuration
 	const feed = new Feed({
-		title: config.title,
-		description: config.description,
+		title: localize(config.title, language),
+		description: localize(config.description, language),
 		author: config.author,
 		// Handle copyright based on license type - CC0 has special formatting
 		copyright:
@@ -89,6 +89,18 @@ export const GET: APIRoute = async ({ params }) => {
 				content = html.replace(/(?<=(?:src|href)=")\/(?!\/)([^"]+)/g, `${site.origin}/$1`);
 			}
 
+			const sectionUrl = new URL(getRelativeLocaleUrl(language, `/${item.collection}`), site).toString();
+			const categories: Array<{ term: string; name: string; scheme: string }> = [];
+			if (item.collection === "note" && item.data.series) {
+				categories.push({ term: item.data.series, name: localizeSeries(item.data.series, language), scheme: sectionUrl });
+			}
+			for (const tag of item.data.tags ?? []) {
+				const name = localizeTag(tag, language);
+				if (!categories.some(entry => entry.term === tag && entry.name === name)) {
+					categories.push({ term: tag, name, scheme: sectionUrl });
+				}
+			}
+
 			return {
 				id: link,
 				title: item.data.title,
@@ -96,7 +108,7 @@ export const GET: APIRoute = async ({ params }) => {
 				date: item.data.timestamp,
 				content,
 				description: item.data.description,
-				category: item.data.tags?.map(term => ({ term }))
+				category: categories.length > 0 ? categories : undefined
 			};
 		})
 	);

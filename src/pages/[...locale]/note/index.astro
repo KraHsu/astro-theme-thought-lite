@@ -4,7 +4,7 @@ import { getRelativeLocaleUrl } from "astro:i18n";
 import config, { monolocale } from "$config";
 import Base from "$layouts/Base.astro";
 import Note from "$components/Note.svelte";
-import i18nit from "$i18n";
+import i18nit, { localizeSeries, localizeTag } from "$i18n";
 
 export async function getStaticPaths() {
 	// Create path for each locale, omitting default locale from URL
@@ -37,9 +37,9 @@ let list = notes.map(note => ({
 	}
 }));
 
-// Extract all unique series and tags from the filtered notes
-const series = Array.from(new Set(notes.map(note => note.data.series).filter((series): series is string => Boolean(series)))).sort();
-const tags = Array.from(new Set(notes.flatMap(note => note.data.tags).filter((tag): tag is string => Boolean(tag)))).sort();
+// Extract all unique series and tags from the filtered notes, sorted by localized display name
+const series = Array.from(new Set(notes.map(note => note.data.series).filter((series): series is string => Boolean(series)))).sort((a, b) => localizeSeries(a, locale).localeCompare(localizeSeries(b, locale), locale));
+const tags = Array.from(new Set(notes.flatMap(note => note.data.tags).filter((tag): tag is string => Boolean(tag)))).sort((a, b) => localizeTag(a, locale).localeCompare(localizeTag(b, locale), locale));
 ---
 
 <Base title={t("navigation.note")} {locale}>

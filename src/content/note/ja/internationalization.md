@@ -162,3 +162,54 @@ const fonts: Record<string, string> = {
   tlh: "https://....otf"
 };
 ```
+
+### 5. タグ・シリーズ・サイト情報の翻訳を追加
+
+`src/i18n/taxonomy.yaml` に新しい言語のシリーズ・タグ翻訳を追加し、`site.config.ts` で言語ごとのマップを使用している `title`、`prologue`、`description` にも該当言語のエントリを追加します。
+
+## タグ・シリーズ・サイト情報の国際化
+
+### タグとシリーズ
+
+記事の frontmatter 内の `series` と `tags` には共通の正規キー（例：`Guide`、`Configuration`）を使用することで、言語をまたいだシリーズグルーピングや URL フィルターパラメーター（`?series=&tag=`）の一貫性を保てます。
+
+`src/i18n/taxonomy.yaml` に各言語の表示名をまとめて設定します：
+
+```yaml
+series:
+  Guide:
+    en: Guide
+    zh-cn: 指南
+    ja: ガイド
+
+tags:
+  Configuration:
+    en: Configuration
+    zh-cn: 配置
+    ja: 設定
+```
+
+> [!Tip]
+> - 翻訳の解決は `locale → defaultLocale → key` の順でフォールバックします（空文字列もフォールバック対象です）。そのため、該当言語の翻訳が未定義のキー（`Astro` や `GitHub` などの固有名詞）も自動的にフォールバックされます。
+> - すべての言語で同じ表示名を使うキーは、`src/i18n/taxonomy.yaml` で文字列の省略記法（例：`Astro: Astro`）も使用できます。
+> - `pnpm new` 実行時は、`taxonomy.yaml` と既存記事から収集したシリーズ・タグを選択できるほか、新しい項目を自由に入力することもできます。
+
+### サイト情報
+
+`site.config.ts` の `title`、`prologue`、`description` は、通常の文字列または言語ごとのマップオブジェクトの両方に対応しています：
+
+```ts
+export default siteConfig({
+  title: "ThoughtLite",
+  prologue: {
+    en: "If you need a website\nthat loads fast and has great SEO, then Astro is for you.",
+    ja: "高速に読み込まれ、優れた SEO を備えた\nウェブサイトが必要なら、Astro が最適です。"
+  },
+  description: {
+    en: "A modern Astro theme focused on content creation.",
+    ja: "コンテンツ制作に特化したモダンな Astro テーマ。"
+  }
+});
+```
+
+言語ごとのマップを使用した場合、値の解決は `locale → defaultLocale → 最初に定義された値 → ""` の順でフォールバックします（空文字列もフォールバック対象です）。

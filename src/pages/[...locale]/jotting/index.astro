@@ -4,7 +4,7 @@ import { getRelativeLocaleUrl } from "astro:i18n";
 import config, { monolocale } from "$config";
 import Base from "$layouts/Base.astro";
 import Jotting from "$components/Jotting.svelte";
-import i18nit from "$i18n";
+import i18nit, { localizeTag } from "$i18n";
 
 export async function getStaticPaths() {
 	// Create path for each locale, omitting default locale from URL
@@ -36,8 +36,8 @@ let list = jottings.map(jotting => ({
 	}
 }));
 
-// Extract all unique tags from the filtered notes
-const tags = Array.from(new Set(jottings.flatMap(jotting => jotting.data.tags).filter((tag): tag is string => Boolean(tag)))).sort();
+// Extract all unique tags from the filtered jottings, sorted by localized display name
+const tags = Array.from(new Set(jottings.flatMap(jotting => jotting.data.tags).filter((tag): tag is string => Boolean(tag)))).sort((a, b) => localizeTag(a, locale).localeCompare(localizeTag(b, locale), locale));
 ---
 
 <Base title={t("navigation.jotting")} {locale}>

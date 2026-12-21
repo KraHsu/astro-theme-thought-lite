@@ -1,0 +1,52 @@
+# Internationalization mapping for series and tags.
+# Keys match the canonical `series` / `tags` values used in article frontmatter and URL query parameters.
+# Any key without a translation for the current locale automatically falls back to the default locale or the key itself.
+# Proper nouns (e.g. Astro, Cloudflare, GitHub, MDX, OAuth) do not need entries unless you want locale-specific names.
+
+series:
+  Comment:
+    en: Comment
+    zh-cn: 评论系统
+    ja: コメント
+  Guide:
+    en: Guide
+    zh-cn: 指南
+    ja: ガイド
+
+tags:
+  Component:
+    en: Component
+    zh-cn: 组件
+    ja: コンポーネント
+  Configuration:
+    en: Configuration
+    zh-cn: 配置
+    ja: 設定
+  Content:
+    en: Content
+    zh-cn: 内容
+    ja: コンテンツ
+  Database:
+    en: Database
+    zh-cn: 数据库
+    ja: データベース
+  Demo:
+    en: Demo
+    zh-cn: 示例
+    ja: デモ
+  Email:
+    en: Email
+    zh-cn: 邮件
+    ja: メール
+  Guide:
+    en: Guide
+    zh-cn: 指南
+    ja: ガイド
+  Markup:
+    en: Markup
+    zh-cn: 标记语言
+    ja: マークアップ
+  Sensitive:
+    en: Sensitive
+    zh-cn: 敏感内容
+    ja: センシティブ

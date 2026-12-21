@@ -7,7 +7,7 @@ import { buildPattern, excerpt, highlight, tokenize } from "$lib/search";
 import Icon from "$components/Icon.svelte";
 import Pagination from "$components/Pagination.svelte";
 import Search from "$components/Search.svelte";
-import i18nit from "$i18n";
+import i18nit, { localizeSeries, localizeTag } from "$i18n";
 import loaders from "virtual:search/note";
 
 let { locale, notes, series: seriesList, tags: tagList }: { locale: string; notes: any[]; series: string[]; tags: string[] } = $props();
@@ -81,7 +81,8 @@ let list: any[] = $derived.by(() => {
 
 	if (terms.length > 0) {
 		filtered = filtered.filter(note => {
-			const text = [note.data.title, corpus?.[note.id]].filter(Boolean).join(" ").toLowerCase();
+			const taxonomy = [note.data.series, note.data.series && localizeSeries(note.data.series, locale), ...(note.data.tags ?? []), ...(note.data.tags?.map((tag: string) => localizeTag(tag, locale)) ?? [])];
+			const text = [note.data.title, ...taxonomy, corpus?.[note.id]].filter(Boolean).join(" ").toLowerCase();
 			return terms.every(term => text.includes(term));
 		});
 	}
@@ -109,8 +110,9 @@ $effect(() => {
 			page = Number.isNaN(value) ? 1 : value;
 		}
 
-		series = params.get("series");
-		tags = params.getAll("tag");
+		const seriesParam = params.get("series");
+		series = seriesParam && seriesList.includes(seriesParam) ? seriesParam : null;
+		tags = Array.from(new Set(params.getAll("tag").filter(tag => tagList.includes(tag))));
 		query = params.get("query") || "";
 
 		initial = false;
@@ -135,6 +137,7 @@ $effect(() => {
 		// Match https://github.com/swup/swup/blob/main/src/helpers/history.ts#L22
 		if (url.toString() !== window.location.href) {
 			window.history.replaceState({ url: url.toString(), random: Math.random(), source: "swup" }, "", url);
+			window.dispatchEvent(new Event("url:search"));
 		}
 	}
 });
@@ -153,14 +156,14 @@ $effect(() => {
 						<Icon name="lucide--siren" title={t("sensitive.icon")} />
 					{/if}
 					{#if note.data.series}
-						<button type="button" onclick={() => chooseSeries(note.data.series, true)}>{note.data.series}</button>
+						<button type="button" onclick={() => chooseSeries(note.data.series, true)}>{localizeSeries(note.data.series, locale)}</button>
 						<span aria-hidden="true">|</span>
 					{/if}
 					<a href={note.url} class="link">{note.data.title}</a>
 				</div>
 				<span class="inline-flex gap-1 flex-wrap">
 					{#each note.data.tags as tag}
-						<button type="button" onclick={() => switchTag(tag, true)} class="text-secondary text-sm">#{tag}</button>
+						<button type="button" onclick={() => switchTag(tag, true)} class="text-secondary text-sm">#{localizeTag(tag, locale)}</button>
 					{/each}
 				</span>
 				{#if snippet}
@@ -188,7 +191,7 @@ $effect(() => {
 			<h4>{t("note.series")}</h4>
 			<p>
 				{#each seriesList as seriesItem (seriesItem)}
-					<button type="button" class:selected={seriesItem === series} onclick={() => chooseSeries(seriesItem)}>{seriesItem}</button>
+					<button type="button" class:selected={seriesItem === series} onclick={() => chooseSeries(seriesItem)}>{localizeSeries(seriesItem, locale)}</button>
 				{/each}
 			</p>
 		</section>
@@ -197,7 +200,7 @@ $effect(() => {
 			<h4>{t("note.tag")}</h4>
 			<p>
 				{#each tagList as tag (tag)}
-					<button type="button" class:selected={tags.includes(tag)} onclick={() => switchTag(tag)}>{tag}</button>
+					<button type="button" class:selected={tags.includes(tag)} onclick={() => switchTag(tag)}>{localizeTag(tag, locale)}</button>
 				{/each}
 			</p>
 		</section>

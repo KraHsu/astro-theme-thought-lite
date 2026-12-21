@@ -162,3 +162,54 @@ const fonts: Record<string, string> = {
   tlh: "https://....otf"
 };
 ```
+
+### 五、补充标签、系列与站点信息翻译
+
+在 `src/i18n/taxonomy.yaml` 中为新语言补充系列与标签翻译，并在 `site.config.ts` 中为使用按语言映射的 `title`、`prologue`、`description` 添加对应语言项。
+
+## 标签、系列与站点信息国际化
+
+### 标签与系列
+
+文章 frontmatter 中的 `series` 与 `tags` 使用统一的规范键（例如 `Guide`、`Configuration`），便于跨语言归组与 URL 筛选参数（`?series=&tag=`）复用。
+
+在 `src/i18n/taxonomy.yaml` 中为每个系列或标签集中配置各语言的展示名称：
+
+```yaml
+series:
+  Guide:
+    en: Guide
+    zh-cn: 指南
+    ja: ガイド
+
+tags:
+  Configuration:
+    en: Configuration
+    zh-cn: 配置
+    ja: 設定
+```
+
+> [!Tip]
+> - 翻译查找按 `locale → defaultLocale → key` 顺序回退（空字符串也会继续回退），因此未针对当前语言配置翻译的键（例如专有名词 `Astro`、`GitHub` 或临时新增的标签）会自动回退。
+> - 如果某个键在所有语言下都使用相同的展示名称，可在 `src/i18n/taxonomy.yaml` 中直接使用纯字符串简写（例如 `Astro: Astro`）。
+> - 运行 `pnpm new` 创建文章时，会自动读取 `taxonomy.yaml` 和已有文章中的系列/标签作为候选项，也支持直接输入新项。
+
+### 站点信息
+
+`site.config.ts` 中的 `title`、`prologue` 和 `description` 既支持纯字符串，也支持按语言映射的对象：
+
+```ts
+export default siteConfig({
+  title: "ThoughtLite",
+  prologue: {
+    en: "If you need a website\nthat loads fast and has great SEO, then Astro is for you.",
+    "zh-cn": "如果你需要一个\n加载迅速、SEO 友好的网站，Astro 正是为你准备的。"
+  },
+  description: {
+    en: "A modern Astro theme focused on content creation.",
+    "zh-cn": "一个专注于内容创作的现代 Astro 主题。"
+  }
+});
+```
+
+使用按语言映射的对象时，查找按 `locale → defaultLocale → 首个已定义值 → ""` 顺序回退（空字符串也会继续回退）。

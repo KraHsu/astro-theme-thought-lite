@@ -41,15 +41,20 @@ new:
       top: 置顶内容
     overwrite: 文件 {path} 已存在，是否覆盖？
     series:
+      custom: + 输入新系列…
+      customPrompt: 新系列标识（key）
       name: 所属系列（可选）
+      none: 无
       placeholder: 如果不属于任意一个系列，请忽略
     structure:
       flat: 单一 Markdown 文件
       folder: 带有索引文件的文件夹（用于包含图片）
       name: 您想使用哪种文件结构？
     tags:
+      extra: 额外的新标签（半角逗号分隔，可选）
       name: 标签（半角逗号分隔，可选）
       placeholder: 例如：Guide, Astro, Tutorial
+      select: 选择已有标签（可选）
     title:
       name: 文章标题
       placeholder: 输入标题…

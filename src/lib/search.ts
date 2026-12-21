@@ -23,7 +23,7 @@ export function excerpt(content: string | undefined, pattern: RegExp | null, rad
 	return `${start > 0 ? "…" : ""}${content.slice(start, end).trim()}${end < content.length ? "…" : ""}`;
 }
 
-/** Svelte 5 attachment applying CSS Custom Highlight API across title and excerpt text nodes */
+/** Svelte 5 attachment applying CSS Custom Highlight API across title, taxonomy, and excerpt text nodes */
 export function highlight(pattern: RegExp | null, ..._deps: unknown[]): Attachment<HTMLElement> {
 	return element => {
 		if (typeof CSS === "undefined" || !("highlights" in CSS)) return;
@@ -33,7 +33,7 @@ export function highlight(pattern: RegExp | null, ..._deps: unknown[]): Attachme
 		}
 
 		const ranges: Range[] = [];
-		for (const target of element.querySelectorAll("section a, section p")) {
+		for (const target of element.querySelectorAll("section a, section button, section p")) {
 			const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
 			let node: Node | null;
 			while ((node = walker.nextNode())) {

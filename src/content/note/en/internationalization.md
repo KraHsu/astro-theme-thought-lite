@@ -162,3 +162,54 @@ const fonts: Record<string, string> = {
   tlh: "https://....otf"
 };
 ```
+
+### 5. Add Taxonomy & Site Metadata Translations
+
+Add translations for the new locale in `src/i18n/taxonomy.yaml`, and add the locale entry to any per-locale `title`, `prologue`, or `description` maps configured in `site.config.ts`.
+
+## Tags, Series, and Site Metadata
+
+### Tags & Series
+
+Use canonical keys in article frontmatter (`series` and `tags`, such as `Guide` and `Configuration`) so series grouping and URL filter parameters (`?series=&tag=`) stay consistent across languages.
+
+Configure display labels for each locale in `src/i18n/taxonomy.yaml`:
+
+```yaml
+series:
+  Guide:
+    en: Guide
+    zh-cn: 指南
+    ja: ガイド
+
+tags:
+  Configuration:
+    en: Configuration
+    zh-cn: 配置
+    ja: 設定
+```
+
+> [!Tip]
+> - Translation lookup follows `locale → defaultLocale → key` (empty strings also fall back), so keys without a translation for the current locale (such as proper nouns like `Astro` or `GitHub`) automatically fall back.
+> - When a key uses the same display label across all locales, you can write a plain-string shorthand in `src/i18n/taxonomy.yaml` (for example, `Astro: Astro`).
+> - Running `pnpm new` lets you select from configured and existing series/tags while still allowing free-text entry for new ones.
+
+### Site Metadata
+
+`title`, `prologue`, and `description` in `site.config.ts` accept either a plain string or a per-locale mapping object:
+
+```ts
+export default siteConfig({
+  title: "ThoughtLite",
+  prologue: {
+    en: "If you need a website\nthat loads fast and has great SEO, then Astro is for you.",
+    "zh-cn": "如果你需要一个\n加载迅速、SEO 友好的网站，Astro 正是为你准备的。"
+  },
+  description: {
+    en: "A modern Astro theme focused on content creation.",
+    "zh-cn": "一个专注于内容创作的现代 Astro 主题。"
+  }
+});
+```
+
+When using a per-locale map, lookup follows `locale → defaultLocale → first defined → ""` (empty strings also fall back).

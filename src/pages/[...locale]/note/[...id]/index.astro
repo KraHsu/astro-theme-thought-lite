@@ -9,7 +9,7 @@ import Comments from "$components/comment/Section.astro";
 import Position from "$components/Position.astro";
 import Icon from "$components/Icon.svelte";
 import Sensitive from "$components/Sensitive.svelte";
-import i18nit from "$i18n";
+import i18nit, { localizeSeries, localizeTag } from "$i18n";
 
 export async function getStaticPaths() {
 	// Get all notes excluding drafts
@@ -52,24 +52,26 @@ const series = note.data.series
 	: undefined;
 
 const t = i18nit(locale);
+const seriesLabel = note.data.series ? localizeSeries(note.data.series, locale) : undefined;
+const tagLabels = note.data.tags?.map(tag => localizeTag(tag, locale));
 ---
 
-<Base title={note.data.title} {locale} description={note.data.description} article={{ timestamp: note.data.timestamp, section: note.data.series, tags: note.data.tags }}>
+<Base title={note.data.title} {locale} description={note.data.description} article={{ timestamp: note.data.timestamp, section: seriesLabel, tags: tagLabels }}>
 	<main class="flex flex-col gap-6">
 		<header class="flex flex-col gap-4">
 			<h1 class="select-text">{note.data.title}</h1>
 			<div class="flex flex-col gap-3 sm:flex-row *:flex *:items-center *:gap-1 *:text-[0.875rem] *:text-secondary">
 				<time datetime={note.data.timestamp.toISOString()}><Icon name="lucide--calendar" />{Time.toString(note.data.timestamp)}</time>
-				{note.data.series && (
+				{seriesLabel && (
 					<span>
 						<Icon name="lucide--layers" />
-						{note.data.series}
+						{seriesLabel}
 					</span>
 				)}
-				{!!note.data.tags?.length && (
+				{!!tagLabels?.length && (
 					<span>
 						<Icon name="lucide--hash" />
-						{note.data.tags?.join("; ")}
+						{tagLabels.join("; ")}
 					</span>
 				)}
 				<span><Icon name="lucide--pilcrow" />{t("read.words", { count: frontmatter.words })}</span>

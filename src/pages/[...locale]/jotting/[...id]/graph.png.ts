@@ -2,7 +2,7 @@ import type { APIRoute } from "astro";
 import { getCollection } from "astro:content";
 import config, { monolocale } from "$config";
 import graph from "$graph/content";
-import i18nit from "$i18n";
+import i18nit, { localize, localizeTag } from "$i18n";
 
 export async function getStaticPaths() {
 	const jottings = await getCollection("jotting", jotting => !jotting.data.draft);
@@ -36,14 +36,15 @@ export async function getStaticPaths() {
  * GET handler that generates and returns the Open Graph image for a jotting.
  */
 export const GET: APIRoute = async ({ params, props }) => {
+	const locale = params.locale || config.i18n.defaultLocale;
 	const image = await graph({
-		locale: params.locale || config.i18n.defaultLocale,
+		locale,
 		type: props.type,
-		site: config.title,
+		site: localize(config.title, locale),
 		author: config.author.name,
 		title: props.title,
 		time: props.time,
-		tags: props.tags
+		tags: props.tags?.map((tag: string) => localizeTag(tag, locale))
 	});
 
 	return new Response(new Uint8Array(image), { headers: { "Content-Type": "image/png" } });

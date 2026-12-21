@@ -41,15 +41,20 @@ new:
       top: この記事をピン留めする
     overwrite: ファイル {path} はすでに存在しますが、上書きしますか?
     series:
+      custom: + 新しいシリーズを入力…
+      customPrompt: 新しいシリーズキー
       name: シリーズ名（任意）
+      none: なし
       placeholder: シリーズの一部でない場合は空白のままにしてください
     structure:
       flat: 単一のマークダウン ファイル
       folder: 画像を含めるためのインデックスファイルがあるフォルダ
       name: どのファイル構造を使用しますか?
     tags:
+      extra: 追加の新しいタグ（半角カンマ区切り、任意）
       name: タグ (半角カンマ区切り、任意)
       placeholder: '例: Guide, Astro, Tutorial'
+      select: 既存のタグを選択（任意）
     title:
       name: 記事タイトル
       placeholder: タイトルを入力してください…

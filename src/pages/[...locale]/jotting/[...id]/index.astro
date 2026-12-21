@@ -7,7 +7,7 @@ import Comments from "$components/comment/Section.astro";
 import Position from "$components/Position.astro";
 import Icon from "$components/Icon.svelte";
 import Sensitive from "$components/Sensitive.svelte";
-import i18nit from "$i18n";
+import i18nit, { localizeTag } from "$i18n";
 import { getRelativeLocaleUrl } from "astro:i18n";
 
 export async function getStaticPaths() {
@@ -39,18 +39,19 @@ const { jotting } = Astro.props;
 const { Content, remarkPluginFrontmatter: frontmatter } = await render(jotting);
 
 const t = i18nit(locale);
+const tagLabels = jotting.data.tags?.map(tag => localizeTag(tag, locale));
 ---
 
-<Base title={jotting.data.title} {locale} description={jotting.data.description} article={{ timestamp: jotting.data.timestamp, tags: jotting.data.tags }}>
+<Base title={jotting.data.title} {locale} description={jotting.data.description} article={{ timestamp: jotting.data.timestamp, tags: tagLabels }}>
 	<main class="flex flex-col gap-6">
 		<header class="flex flex-col gap-4">
 			<h1 class="select-text">{jotting.data.title}</h1>
 			<div class="flex flex-col gap-3 sm:flex-row *:flex *:items-center *:gap-1 *:text-[0.875rem] *:text-secondary">
 				<time datetime={jotting.data.timestamp.toISOString()}><Icon name="lucide--calendar" />{Time.toString(jotting.data.timestamp)}</time>
-				{!!jotting.data.tags?.length && (
+				{!!tagLabels?.length && (
 					<span>
 						<Icon name="lucide--hash" />
-						{jotting.data.tags?.join("; ")}
+						{tagLabels.join("; ")}
 					</span>
 				)}
 				<span><Icon name="lucide--pilcrow" />{t("read.words", { count: frontmatter.words })}</span>
