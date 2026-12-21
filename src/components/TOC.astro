@@ -79,9 +79,9 @@ if (headings) {
 
 <aside id="toc" class="sm:contents fixed top-0 inset-e-0 flex flex-col items-start gap-2 p-5 bg-background h-full overflow-hidden transition-transform max-sm:z-200">
 	<button type="button" id="toc-close" class="sm:hidden"><Icon name="lucide--x" /></button>
-	<div class="sm:sticky self-start shrink-0 top-3 w-50 flex flex-col gap-7.5 max-sm:h-full">
+	<div class="sm:sticky self-start shrink-0 sm:top-[calc(var(--header-height,3.75rem)+0.75rem)] sm:max-h-[calc(100vh-var(--header-height,3.75rem)-1.5rem)] w-50 flex flex-col gap-7.5 max-sm:h-full">
 		{headings && (
-			<section>
+			<section class="flex flex-col min-h-0">
 				<h4>{t("contents")}</h4>
 				<nav class="overflow-y-auto">
 					<ul class="flex flex-col text-base list-none">
@@ -166,16 +166,21 @@ function TOC() {
 	// Disconnect previous observer to prevent memory leaks
 	observer?.disconnect();
 
-	// Create new IntersectionObserver to detect when headings enter/leave viewport
-	observer = new IntersectionObserver(entries =>
-		entries.forEach(({ target, isIntersecting }) => {
-			// Get heading slug from `aria-labelledby` attribute
-			const slug = target.getAttribute("aria-labelledby");
-			if (!slug) return;
+	// Account for the sticky site header height so sections hidden behind it do not stay active
+	const headerHeight = document.getElementById("site-header")?.offsetHeight ?? 0;
 
-			// Toggle "indicate" class on corresponding TOC item based on visibility
-			indicators.get(slug)?.classList.toggle("indicate", isIntersecting);
-		})
+	// Create new IntersectionObserver to detect when headings enter/leave viewport
+	observer = new IntersectionObserver(
+		entries =>
+			entries.forEach(({ target, isIntersecting }) => {
+				// Get heading slug from `aria-labelledby` attribute
+				const slug = target.getAttribute("aria-labelledby");
+				if (!slug) return;
+
+				// Toggle "indicate" class on corresponding TOC item based on visibility
+				indicators.get(slug)?.classList.toggle("indicate", isIntersecting);
+			}),
+		{ rootMargin: `-${headerHeight}px 0px 0px 0px` }
 	);
 
 	// Find all heading sections in the markdown content and observe them

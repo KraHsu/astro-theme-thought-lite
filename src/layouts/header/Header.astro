@@ -48,7 +48,7 @@ const localePath = locale === config.i18n.defaultLocale ? route : route.slice(lo
 }
 </style>
 
-<header class="sticky top-0 flex items-center justify-between pt-3 pb-1 mb-4 bg-background z-150 sm:static sm:mb-12">
+<header id="site-header" class="sticky top-0 flex items-center justify-between py-3 mb-4 sm:mb-10 bg-background z-150 border-b border-transparent transition-[border-color] duration-200 data-[scrolled=true]:border-shadow">
 	<a href={getRelativeLocaleUrl(locale)} class="text-lg sm:text-2xl font-bold">{title}</a>
 
 	<button type="button" id="sidebar-open" aria-label="Open Sidebar" class="sm:hidden"><Icon name="lucide--align-justify" /></button>
@@ -76,10 +76,16 @@ const localePath = locale === config.i18n.defaultLocale ? route : route.slice(lo
 </header>
 
 <script>
+const header = document.getElementById("site-header")!;
 const sidebar = document.getElementById("sidebar")!;
 const overlay = document.getElementById("sidebar-overlay")!;
 const open = document.getElementById("sidebar-open")!;
 const close = document.getElementById("sidebar-close")!;
+
+function syncHeaderMetrics() {
+	document.documentElement.style.setProperty("--header-height", `${header.offsetHeight}px`);
+	header.dataset.scrolled = String(window.scrollY > 4);
+}
 
 function handleOpen() {
 	overlay.classList.add("active");
@@ -94,4 +100,8 @@ function handleClose() {
 open.addEventListener("click", handleOpen);
 close.addEventListener("click", handleClose);
 overlay.addEventListener("click", handleClose);
+window.addEventListener("scroll", syncHeaderMetrics, { passive: true });
+window.addEventListener("resize", syncHeaderMetrics, { passive: true });
+document.addEventListener("astro:page-load", syncHeaderMetrics);
+syncHeaderMetrics();
 </script>

@@ -62,23 +62,25 @@ figure button {
 function updateProgress() {
 	const content = document.getElementById("markdown-content");
 	if (content) {
-		// Retrieve key metrics: content height, top position, viewport height, and current scroll
+		// Account for the sticky header height so progress tracks the visible reading viewport
+		const headerHeight = document.getElementById("site-header")?.offsetHeight ?? 0;
 		const contentHeight = content.scrollHeight;
-		const contentTop = content.offsetTop;
+		const contentTop = content.getBoundingClientRect().top + window.scrollY;
 		const viewportHeight = window.innerHeight;
+		const visibleViewport = Math.max(1, viewportHeight - headerHeight);
 		const scrollTop = window.scrollY;
 
 		let scrolled: number, scrollable: number;
 
-		// Determine if the content is taller than the viewport
-		if (viewportHeight < contentHeight) {
+		// Determine if the content is taller than the visible reading area below the sticky header
+		if (visibleViewport < contentHeight) {
 			// Long Article
 
-			// Distance scrolled past the top of the content
-			scrolled = Math.max(0, scrollTop - contentTop);
+			// Distance scrolled past the top of the content entering below the sticky header
+			scrolled = Math.max(0, scrollTop + headerHeight - contentTop);
 
 			// Total distance required to align the bottom of the content with the viewport bottom
-			scrollable = contentHeight - viewportHeight;
+			scrollable = contentHeight - visibleViewport;
 		} else {
 			// Short Article
 
@@ -89,9 +91,8 @@ function updateProgress() {
 			scrollable = Math.max(0, contentHeight + contentTop - viewportHeight);
 		}
 
-		// Calculate progress ratio
-		// Note: If scrollable is 0, result is Infinity/NaN, which CSS ignores, effectively defaulting to 100% (full circle).
-		const progress = Math.min(1, scrolled / scrollable);
+		// Calculate progress ratio safely for both short and long articles
+		const progress = scrollable <= 0 ? 1 : Math.min(1, Math.max(0, scrolled / scrollable));
 
 		const circle = document.getElementById("progress-circle");
 		if (circle instanceof SVGCircleElement) {
@@ -100,7 +101,8 @@ function updateProgress() {
 	}
 }
 
-window.addEventListener("scroll", updateProgress);
+window.addEventListener("scroll", updateProgress, { passive: true });
+window.addEventListener("resize", updateProgress, { passive: true });
 document.addEventListener("astro:page-load", updateProgress);
 document.addEventListener("sensitive:reveal", updateProgress);
 updateProgress();
