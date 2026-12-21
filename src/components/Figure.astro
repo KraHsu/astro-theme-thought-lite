@@ -1,0 +1,58 @@
+---
+import { buildShorthandMediaHtml, createFigureUid, sanitizeClassList, sanitizeCssLength, scopeFigureCSS, type FigureAlign } from "$lib/figure-shared";
+
+export interface Props {
+	/** Optional figure caption (can also be supplied via the `caption` slot). */
+	caption?: string;
+	/** Max width of the figure container, e.g. `640px`, `80%`, or `full`. */
+	width?: string;
+	/** Horizontal alignment within the article column. */
+	align?: FigureAlign;
+	/** Render a subtle theme-matched card frame around the figure. */
+	framed?: boolean;
+	/** Light-mode image URL (pair with `dark` for automatic theme switching). */
+	light?: string;
+	/** Dark-mode image URL (pair with `light` for automatic theme switching). */
+	dark?: string;
+	/** Alternative text for shorthand image / inline SVG modes. */
+	alt?: string;
+	/** Standalone asset URL (`.html` interactive page, `.svg` diagram, or image). */
+	src?: string;
+	/** Explicit height for standalone `.html` iframe figures, or `"auto"`. */
+	height?: string;
+	/** Inline `.svg` `src` directly in the DOM so it inherits blog CSS variables. */
+	inline?: boolean;
+	/** Enable Medium Zoom on generated images (default: true). */
+	zoom?: boolean;
+	/** Accessible title for standalone `.html` iframe figures. */
+	title?: string;
+	/** Local interactive JS executed on mount with `{ root, figure, host, theme, getTheme, onThemeChange, onCleanup, signal }`. */
+	script?: string;
+	/** Scoped CSS automatically restricted to this figure instance. */
+	style?: string;
+	/** Additional CSS class names for the `<figure>` element. */
+	class?: string;
+}
+
+const { caption, width, align = "center", framed = false, light, dark, alt, src, height, inline = false, zoom = true, title, script, style, class: className } = Astro.props;
+
+const safeWidth = sanitizeCssLength(width);
+const extraClasses = sanitizeClassList(className);
+const figureClasses = ["blog-figure", ...(framed ? ["blog-figure--framed"] : []), ...extraClasses];
+const uid = createFigureUid(JSON.stringify([Astro.url.pathname, caption, src, light, dark, alt, width, align, framed, style, script]));
+const shorthandHtml = buildShorthandMediaHtml({ caption, width, align, framed, light, dark, alt, src, height, inline, zoom, title });
+const scopedCss = style ? scopeFigureCSS(style, uid) : undefined;
+const hasCaptionSlot = Astro.slots.has("caption");
+---
+
+<blog-figure class="blog-figure-host" data-figure-uid={uid} data-align={align} style={safeWidth ? `--figure-width:${safeWidth}` : undefined}>
+	{scopedCss && <style is:inline set:html={scopedCss} />}
+	<figure class={figureClasses.join(" ")}>
+		<div class="blog-figure__content">
+			{shorthandHtml && <Fragment set:html={shorthandHtml} />}
+			<slot />
+		</div>
+		{(hasCaptionSlot || caption) && <figcaption>{hasCaptionSlot ? <slot name="caption" /> : caption}</figcaption>}
+	</figure>
+	{script && <script type="application/x-blog-figure" is:inline set:html={script} />}
+</blog-figure>

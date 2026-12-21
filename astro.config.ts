@@ -33,6 +33,7 @@ import sectionize from "@hbsnow/rehype-sectionize";
 import copy from "@tuyuritio/shiki-code-copy";
 
 import reading from "./src/lib/reading";
+import htmlBlock from "./src/lib/remark/html-block";
 import { resolveTheme } from "./src/lib/theme";
 import { ignoreCrossLocaleVisit } from "./src/lib/locale-navigation";
 import commentIntegration from "./src/integrations/comment";
@@ -76,6 +77,7 @@ export default defineConfig({
 				abbr,
 				[table, { colspanWithEmpty: true }],
 				[alerts, { typeFormat: "capitalize" }],
+				htmlBlock,
 				reading
 			],
 			remarkRehype: {
@@ -106,7 +108,13 @@ export default defineConfig({
 	},
 	session: false,
 	vite: {
-		plugins: [yaml(), tailwindcss()]
+		plugins: [yaml(), tailwindcss()],
+		server: {
+			allowedHosts: [".ts.net"]
+		},
+		preview: {
+			allowedHosts: [".ts.net"]
+		}
 	},
 	integrations: [
 		commentIntegration(),

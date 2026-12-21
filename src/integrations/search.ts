@@ -17,11 +17,11 @@ async function buildCorpus(rootDir: string, collection: Collection, locale: stri
 	if (!fs.existsSync(baseDir)) return {};
 
 	const corpus: Record<string, string> = {};
-	for (const file of fs.globSync("**/*.md", { cwd: baseDir, exclude: ["**/_*", "**/_*/**"] })) {
+	for (const file of fs.globSync("**/*.{md,mdx}", { cwd: baseDir, exclude: ["**/_*", "**/_*/**"] })) {
 		const id = file
 			.split(path.sep)
 			.join("/")
-			.replace(/\.md$/i, "")
+			.replace(/\.mdx?$/i, "")
 			.replace(/\/index$/i, "")
 			.toLowerCase();
 		if (!monolocale && id.split("/")[0] !== locale) continue;
@@ -92,7 +92,7 @@ export default function searchIntegration(): AstroIntegration {
 								configureServer(server) {
 									const contentRoot = path.join(rootDir, "src/content");
 									server.watcher.on("all", (_event, changed) => {
-										if (!changed.endsWith(".md") || !changed.startsWith(contentRoot)) return;
+										if (!/\.mdx?$/i.test(changed) || !changed.startsWith(contentRoot)) return;
 										for (const collection of COLLECTIONS) {
 											for (const locale of locales) {
 												const mod = server.moduleGraph.getModuleById(`\0${VIRTUAL}/${collection}/${locale}`);

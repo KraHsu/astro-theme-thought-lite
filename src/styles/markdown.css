@@ -229,7 +229,7 @@
 			text-underline-offset: 0.1em;
 		}
 
-		figure:has(img) {
+		figure:has(img):not(.blog-figure) {
 			display: inline-block;
 			vertical-align: top;
 			align-self: flex-start;

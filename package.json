@@ -37,6 +37,7 @@
 		"test:theme": "node --import tsx tests/theme.test.ts",
 		"test:artalk": "tsx --test tests/artalk.test.ts",
 		"test:locale": "tsx --test tests/locale-navigation.test.ts",
+		"test:figure": "tsx --test tests/blog-figure.test.ts",
 		"build": "astro build",
 		"preview": "astro preview",
 		"types": "wrangler types",

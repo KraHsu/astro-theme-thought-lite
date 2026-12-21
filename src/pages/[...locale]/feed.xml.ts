@@ -85,8 +85,8 @@ export const GET: APIRoute = async ({ params }) => {
 			} else if (item.rendered) {
 				const html = await container.renderToString((await render(item)).Content);
 
-				// Rewrite relative paths to absolute URLs for media assets and links
-				content = html.replace(/(?<=(?:src|href)=")\/(?!\/)([^"]+)/g, `${site.origin}/$1`);
+				// Strip executable/figure scripts and rewrite relative paths to absolute URLs for feed readers
+				content = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "").replace(/(?<=(?:src|href)=")\/(?!\/)([^"]+)/g, `${site.origin}/$1`);
 			}
 
 			return {
