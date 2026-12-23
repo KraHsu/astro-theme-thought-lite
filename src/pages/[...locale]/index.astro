@@ -75,12 +75,13 @@ const latest = items.sort((a, b) => b.data.timestamp.getTime() - a.data.timestam
 const preface = prefaces[0];
 // Render preface content if available, otherwise use empty object
 const { Content } = preface ? await render(preface) : ({} as any);
+const prologue = config.prologue?.[locale];
 ---
 
 <Base title={t("navigation.home")} {locale}>
 	<main class="flex flex-col gap-5 sm:gap-20 grow">
 		<header class="flex items-center justify-center flex-wrap-reverse grow-[0.6]">
-			{config.prologue && <InteractiveSlogan text={config.prologue} {locale} />}
+			{prologue && <InteractiveSlogan text={prologue} {locale} />}
 			<Logo id="web-logo" width={100} height={100} stroke="currentColor" />
 		</header>
 
